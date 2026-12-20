@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Адвент календар ✨</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #16111c;
+      --bg-mid: #221629;
+      --bg-bot: #120d16;
+      --card-bg: rgba(255, 255, 255, 0.06);
+      --card-border: rgba(255, 214, 198, 0.16);
+      --accent: #f6b8b8;
+      --gold: #ffdca8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8eff2;
+      background:
+        radial-gradient(circle at 18% 8%, rgba(246, 184, 184, 0.16), transparent 40%),
+        radial-gradient(circle at 86% 24%, rgba(255, 220, 168, 0.12), transparent 36%),
+        linear-gradient(175deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+      overflow-x: hidden;
+    }
+
+    /* Delicate falling snow */
+    .snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    .flake {
+      position: absolute;
+      top: -12px;
+      border-radius: 9999px;
+      background: rgba(255, 245, 240, 0.55);
+      will-change: transform;
+      animation: fall linear infinite;
+    }
+
+    @keyframes fall {
+      0% { transform: translate3d(0, -12px, 0); opacity: 0; }
+      12% { opacity: 0.75; }
+      88% { opacity: 0.6; }
+      100% { transform: translate3d(22px, 105vh, 0); opacity: 0; }
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.065);
+      border: 1px solid var(--card-border);
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .day-card:active:not(.is-locked) {
+      transform: scale(0.97);
+    }
+
+    .day-card.is-today {
+      border-color: rgba(255, 220, 168, 0.58);
+      background: linear-gradient(145deg, rgba(246, 184, 184, 0.15), rgba(255, 220, 168, 0.08));
+      box-shadow: 0 0 28px rgba(246, 184, 184, 0.16);
+    }
+
+    .day-card.is-opened {
+      border-color: rgba(246, 184, 184, 0.34);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .day-card.is-locked {
+      opacity: 0.58;
+      cursor: pointer;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-panel {
+      animation: modalIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 10px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    .toast-anim {
+      animation: toastIn 0.2s ease-out;
+    }
+
+    @keyframes pinShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-10px); }
+      36% { transform: translateX(10px); }
+      54% { transform: translateX(-7px); }
+      72% { transform: translateX(7px); }
+      90% { transform: translateX(-3px); }
+    }
+
+    @keyframes pinSuccess {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    .pin-error {
+      animation: pinShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+    }
+
+    .pin-error .pin-slot {
+      border-color: rgba(248, 113, 113, 0.85) !important;
+      background: rgba(248, 113, 113, 0.16) !important;
+      box-shadow: 0 0 14px rgba(248, 113, 113, 0.35);
+      color: #fecaca !important;
+    }
+
+    .pin-success {
+      animation: pinSuccess 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .pin-success .pin-slot {
+      border-color: rgba(134, 239, 172, 0.9) !important;
+      background: rgba(134, 239, 172, 0.18) !important;
+      box-shadow: 0 0 16px rgba(134, 239, 172, 0.4);
+      color: #dcfce7 !important;
+    }
+
+    .pin-slot {
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.14s ease, box-shadow 0.2s ease;
+    }
+
+    .pin-slot.is-filled {
+      border-color: rgba(255, 220, 168, 0.72);
+      background: rgba(255, 220, 168, 0.12);
+      transform: scale(1.05);
+    }
+
+    .keypad-btn {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.08s ease, background-color 0.08s ease;
+    }
+
+    .keypad-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    @keyframes checkPop {
+      0% { transform: scale(0.5); opacity: 0; }
+      60% { transform: scale(1.1); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes checkDraw {
+      from { stroke-dashoffset: 48; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .check-circle-anim {
+      animation: checkPop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.15) forwards;
+    }
+
+    .check-path-anim {
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: checkDraw 0.45s 0.22s ease-out forwards;
+    }
+
+    @keyframes envShake {
+      0%, 66%, 100% { transform: rotate(0deg) translateY(0); }
+      72% { transform: rotate(-6deg) translateY(-4px); }
+      78% { transform: rotate(6deg) translateY(-4px); }
+      84% { transform: rotate(-4deg) translateY(-2px); }
+      90% { transform: rotate(4deg) translateY(-2px); }
+      95% { transform: rotate(0deg) translateY(0); }
+    }
+
+    .env-wrap {
+      position: relative;
+      width: 156px;
+      height: 108px;
+      margin: 0 auto;
+      perspective: 600px;
+    }
+
+    .env-shaking {
+      animation: envShake 2.6s ease-in-out infinite;
+    }
+
+    .env-flap {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 0;
+      height: 0;
+      border-left: 78px solid transparent;
+      border-right: 78px solid transparent;
+      border-top: 56px solid #f4c6c6;
+      transform-origin: top center;
+      transition: transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+      z-index: 3;
+    }
+
+    .env-open .env-flap {
+      transform: rotateX(180deg);
+      z-index: 0;
+    }
+
+    .env-body {
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      background: linear-gradient(155deg, #fbe0d8, #efc0c0);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .env-letter-peek {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 8px;
+      height: 76px;
+      border-radius: 10px;
+      background: #fff8f2;
+      transition: transform 0.65s 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 2;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+    }
+
+    .env-open .env-letter-peek {
+      transform: translateY(-48px);
+    }
+
+    .env-pocket {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .env-pocket::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      border-bottom: 108px solid #f5d0c8;
+      border-right: 156px solid transparent;
+      border-radius: 0 0 0 14px;
+    }
+
+    .env-pocket::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      border-bottom: 108px solid #eab4b4;
+      border-left: 156px solid transparent;
+      border-radius: 0 0 14px 0;
+    }
+
+    @keyframes factReveal {
+      from { opacity: 0; transform: translateY(8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .fact-reveal {
+      animation: factReveal 0.32s ease-out forwards;
+    }
+
+    .kiss-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 80;
+      overflow: hidden;
+    }
+
+    @keyframes kissFloat {
+      0% {
+        opacity: 0;
+        transform: translate3d(0, 16px, 0) scale(0.7);
+      }
+      18% {
+        opacity: 1;
+        transform: translate3d(0, -18px, 0) scale(1.1);
+      }
+      85% {
+        opacity: 0.85;
+      }
+      100% {
+        opacity: 0;
+        transform: translate3d(0, -102vh, 0) scale(1.15);
+      }
+    }
+
+    .kiss-particle {
+      position: fixed;
+      bottom: -36px;
+      user-select: none;
+      will-change: transform, opacity;
+      animation: kissFloat ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-rose-300/30">
+  <div class="snow-layer" id="snowLayer" aria-hidden="true"></div>
+  <div class="kiss-layer" id="kissLayer" aria-hidden="true"></div>
+
+  <main class="relative z-10 mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-10 pt-7">
+    <!-- Header -->
+    <header class="mb-6 text-center">
+      <h1 class="text-3xl font-bold tracking-tight text-white">
+        Адвент календар
+      </h1>
+      <p class="mt-2 text-sm leading-relaxed text-rose-100/75">
+        Тут ти знайдеш: мої історії, компліменти та дрібнички, які я тобі хочу сказати
+      </p>
+
+      <!-- Progress bar -->
+      <div class="mt-5 rounded-2xl border border-white/10 bg-white/5 p-3.5 text-left ">
+        <div class="mb-2 flex items-center justify-between text-xs">
+          <span class="font-medium text-rose-100/80">Відкрито карток</span>
+          <span id="progressText" class="font-semibold text-amber-200">0 / 7</span>
+        </div>
+        <div class="h-2 w-full overflow-hidden rounded-full bg-white/10">
+          <div
+            id="progressBar"
+            class="h-full rounded-full bg-gradient-to-r from-rose-300 via-pink-200 to-amber-200 transition-all duration-500"
+            style="width: 0%"
+          ></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Grid of 7 days -->
+    <section id="daysGrid" class="grid grid-cols-2 gap-3" aria-label="Календар на 7 днів"></section>
+
+    <!-- Footer controls (preview toggle for owner while testing) -->
+    <footer class="mt-7 flex flex-col items-center gap-3 text-center">
+      <button
+        id="previewToggleBtn"
+        type="button"
+        class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium text-rose-100/85 transition hover:bg-white/10 active:scale-95"
+      >
+        <span id="previewDot" class="h-2 w-2 rounded-full bg-white/35"></span>
+        <span id="previewLabel">Режим перегляду для тебе: вимкнено</span>
+      </button>
+      <p class="max-w-xs text-[11px] leading-relaxed text-rose-100/45">
+        Порада: перед тим як кинути посилання Яні, у коді просто заміни тексти в масиві <code class="rounded bg-white/10 px-1 py-0.5 text-rose-100/70">DAYS</code> та постав <code class="rounded bg-white/10 px-1 py-0.5 text-rose-100/70">SHOW_PREVIEW_TOGGLE = false</code>.
+      </p>
+    </footer>
+  </main>
+
+  <!-- Modal for opened day -->
+  <div
+    id="cardModal"
+    class="fixed inset-0 z-50 hidden items-end justify-center bg-[#0e0a12]/88 p-3 sm:items-center"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modalTitle"
+  >
+    <div class="modal-panel relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-3xl border border-rose-200/25 bg-[#1d1523]/95 p-6 shadow-2xl">
+      <button
+        id="closeModalBtn"
+        type="button"
+        aria-label="Закрити"
+        class="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-lg text-rose-100 transition hover:bg-white/20 active:scale-95"
+      >
+        ×
+      </button>
+
+      <div id="cardNormalView">
+      <div class="mb-4 flex items-center gap-3 pr-10">
+        <div id="modalEmoji" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-300/25 to-amber-200/20 text-2xl"></div>
+        <div>
+          <p id="modalDate" class="text-xs font-medium uppercase tracking-wider text-amber-200/90"></p>
+          <p id="modalTag" class="text-xs text-rose-100/65"></p>
+        </div>
+      </div>
+
+      <h2 id="modalTitle" class="text-xl font-bold leading-snug text-white"></h2>
+
+      <div id="modalBody" class="mt-3 space-y-3 text-sm leading-relaxed text-rose-50/90"></div>
+
+      <button
+        id="startQuizBtn"
+        type="button"
+        class="mt-5 hidden w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-300 to-amber-200 px-4 py-3.5 text-sm font-bold text-[#24131e] shadow-lg transition active:scale-[0.98]"
+      >
+        Пройти тест
+      </button>
+
+      <div id="modalVideoWrap" class="mt-4 hidden rounded-2xl border border-rose-200/20 bg-white/5 p-3.5">
+        <p id="modalVideoLabel" class="mb-2.5 text-xs font-semibold text-rose-100/90">Приємний момент:</p>
+        <video
+          id="modalVideoEl"
+          controls
+          playsinline
+          preload="metadata"
+          class="w-full max-h-[340px] rounded-xl bg-black/40 object-contain"
+        ></video>
+        <p id="videoErrorNote" class="mt-2 hidden text-[11px] text-amber-200/80"></p>
+      </div>
+
+      <div id="modalAudioWrap" class="mt-4 hidden rounded-2xl border border-rose-200/20 bg-white/5 p-3.5">
+        <p id="modalAudioLabel" class="mb-2.5 text-xs font-semibold text-rose-100/90">Приємний момент:</p>
+        <div class="flex items-center gap-3">
+          <button
+            id="audioPlayBtn"
+            type="button"
+            aria-label="Увімкнути або поставити на паузу голосове"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-300 to-amber-200 text-sm font-bold text-[#24131e] shadow transition active:scale-95"
+          >▶</button>
+          <div class="min-w-0 flex-1">
+            <input
+              id="audioSeek"
+              type="range"
+              min="0"
+              max="100"
+              value="0"
+              class="h-1.5 w-full cursor-pointer accent-rose-300"
+            />
+            <div class="mt-1 flex items-center justify-between text-[11px] text-rose-100/65">
+              <span id="audioCurrent">0:00</span>
+              <span id="audioDuration">0:00</span>
+            </div>
+          </div>
+        </div>
+        <p id="audioErrorNote" class="mt-2 hidden text-[11px] text-amber-200/80"></p>
+        <audio id="modalAudioEl" preload="metadata"></audio>
+      </div>
+
+      <div id="modalWishWrap" class="mt-4 hidden">
+        <textarea
+          id="wishTextarea"
+          rows="5"
+          maxlength="2000"
+          placeholder="Напиши тут усе, що хочеш..."
+          class="w-full resize-none rounded-2xl border border-rose-200/25 bg-white/5 p-3.5 text-sm leading-relaxed text-white placeholder-rose-100/40 outline-none transition focus:border-amber-200/60 focus:bg-white/10"
+        ></textarea>
+        <div class="mt-1.5 flex items-center justify-between text-[11px] text-rose-100/50">
+          <span id="wishStatus"></span>
+          <span id="wishCount">0 / 2000</span>
+        </div>
+        <div class="mt-3 flex gap-2.5">
+          <button
+            id="wishSendBtn"
+            type="button"
+            class="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-300 to-amber-200 px-4 py-3 text-sm font-bold text-[#24131e] shadow-lg transition active:scale-[0.98]"
+          >Відправити</button>
+          <button
+            id="wishCopyBtn"
+            type="button"
+            class="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition active:scale-[0.98]"
+          >Скопіювати</button>
+        </div>
+      </div>
+
+      <div id="modalFinalGateWrap" class="hidden py-10 text-center">
+        <button
+          id="finalOpenBtn"
+          type="button"
+          class="inline-flex min-w-[180px] items-center justify-center rounded-2xl bg-gradient-to-r from-rose-300 to-amber-200 px-8 py-4 text-base font-bold text-[#24131e] shadow-[0_0_28px_rgba(246,184,184,0.35)] transition active:scale-95"
+        >Відкрити</button>
+      </div>
+
+      <div id="modalFinalLoveWrap" class="mt-5 hidden">
+        <button
+          id="finalLoveBtn"
+          type="button"
+          class="w-full rounded-2xl bg-gradient-to-r from-pink-400 via-rose-300 to-amber-200 px-5 py-3.5 text-base font-bold text-[#24131e] shadow-lg transition active:scale-[0.98]"
+        >Люблю</button>
+      </div>
+
+      <div id="modalPromptWrap" class="mt-4 rounded-2xl border border-amber-200/20 bg-amber-200/5 p-3.5">
+        <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-200/90">Питання для тебе</p>
+        <p id="modalPrompt" class="mt-1 text-sm text-amber-50/95"></p>
+      </div>
+
+      <div class="mt-5 flex items-center gap-2.5">
+        <button
+          id="likeBtn"
+          type="button"
+          class="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition active:scale-[0.98]"
+        >
+          <span id="likeIcon">🤍</span>
+          <span id="likeLabel">Сподобалось</span>
+        </button>
+
+        <button
+          id="hugBtn"
+          type="button"
+          class="hidden flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-rose-300 to-amber-200 px-4 py-3 text-sm font-bold text-[#24131e] shadow-lg transition active:scale-[0.98]"
+        >
+          <span>🤗</span>
+          <span>Ловити обійми</span>
+        </button>
+      </div>
+      </div>
+
+      <!-- Quiz View (Day 5) -->
+      <div id="quizView" class="hidden pt-1">
+        <div class="mb-4 text-center">
+          <p class="text-xl font-bold text-white">Тест</p>
+          <p id="quizProgress" class="mt-1 text-xs font-medium text-amber-200/90">1/5 питання</p>
+        </div>
+
+        <div id="quizQuestionBox">
+          <div class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-center">
+            <h3 id="quizQuestion" class="text-base font-semibold leading-snug text-white"></h3>
+            <p id="quizHint" class="mt-1 text-xs text-rose-100/65"></p>
+          </div>
+
+          <div id="pinDisplay" class="mt-5 flex items-center justify-center gap-2.5"></div>
+          <p id="quizFeedback" class="mt-2.5 min-h-[18px] text-center text-xs font-medium text-rose-100/75"></p>
+
+          <!-- Numeric Keypad -->
+          <div class="mx-auto mt-4 grid max-w-[268px] grid-cols-3 gap-2.5" id="quizKeypad">
+            <button type="button" data-digit="1" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">1</button>
+            <button type="button" data-digit="2" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">2</button>
+            <button type="button" data-digit="3" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">3</button>
+            <button type="button" data-digit="4" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">4</button>
+            <button type="button" data-digit="5" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">5</button>
+            <button type="button" data-digit="6" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">6</button>
+            <button type="button" data-digit="7" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">7</button>
+            <button type="button" data-digit="8" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">8</button>
+            <button type="button" data-digit="9" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">9</button>
+            <button type="button" id="quizClearBtn" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xs font-semibold text-rose-100/75 transition">Очистити</button>
+            <button type="button" data-digit="0" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-xl font-semibold text-white transition">0</button>
+            <button type="button" id="quizBackBtn" aria-label="Стерти цифру" class="keypad-btn flex h-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-lg font-semibold text-rose-100 transition">⌫</button>
+          </div>
+          <button
+            id="quizSkipBtn"
+            type="button"
+            class="mx-auto mt-4 block rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xs font-medium text-rose-100/70 transition hover:bg-white/10 hover:text-white active:scale-95"
+          >Пропустити тест</button>
+        </div>
+
+        <!-- Stage A: Animated checkmark -->
+        <div id="quizDoneBox" class="hidden py-6 text-center">
+          <div class="check-circle-anim mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full border-2 border-emerald-300/70 bg-emerald-400/15 shadow-[0_0_28px_rgba(110,231,183,0.3)]">
+            <svg viewBox="0 0 52 52" class="h-11 w-11" fill="none" aria-hidden="true">
+              <path class="check-path-anim" d="M14 27.5 L22.5 36 L38.5 18" stroke="#6ee7b7" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <h3 class="text-xl font-bold text-white">Тест завершено</h3>
+          <button
+            id="quizFinishBtn"
+            type="button"
+            class="mt-6 w-full rounded-2xl bg-gradient-to-r from-rose-300 to-amber-200 px-4 py-3.5 text-sm font-bold text-[#24131e] shadow-lg transition active:scale-[0.98]"
+          >Завершити</button>
+        </div>
+
+        <!-- Stage B: Shaking envelope -->
+        <div id="quizEnvelopeBox" class="hidden py-7 text-center">
+          <div id="envelopeVisual" class="env-wrap env-shaking mb-7">
+            <div class="env-body"></div>
+            <div class="env-letter-peek"></div>
+            <div class="env-pocket"></div>
+            <div class="env-flap"></div>
+            <div class="pointer-events-none absolute left-1/2 top-[48px] z-10 -translate-x-1/2 text-2xl drop-shadow">💌</div>
+          </div>
+          <p class="mb-5 text-sm text-rose-100/75">Для тебе є лист ✨</p>
+          <button
+            id="openEnvelopeBtn"
+            type="button"
+            class="w-full rounded-2xl bg-gradient-to-r from-rose-300 to-amber-200 px-4 py-3.5 text-sm font-bold text-[#24131e] shadow-lg transition active:scale-[0.98]"
+          >Відкрити</button>
+        </div>
+
+        <!-- Stage C: Revealed letter -->
+        <div id="quizLetterBox" class="hidden py-2">
+          <div class="rounded-2xl border border-rose-200/25 bg-white/5 p-5 text-sm leading-relaxed text-rose-50/95">
+            <p>
+              Умнічка, ти змогла пройти тест, держи медальку 🏅, сподіваюсь, поки ти його проходила, він тебе не бісив 😅. Я зробив цей Адвент календар, бо ти багато разів казала, що я тобі нічого не розповідаю і т.д., і я вирішив зробити цей календар, та і мені не було що робити. Можливо, я почну тобі розказувати всьо, але буде видно.
+            </p>
+            <div class="mt-4 rounded-xl border border-amber-200/20 bg-amber-200/5 p-3.5">
+              <p class="text-xs font-medium text-amber-100/90">Для тебе я підготовив цікавий факт:</p>
+              <button
+                id="revealFactBtn"
+                type="button"
+                class="mt-2.5 inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-rose-300 to-amber-200 px-4 py-2 text-xs font-bold text-[#24131e] shadow transition active:scale-95"
+              >Нажми</button>
+              <p id="secretFactText" class="mt-2.5 hidden text-sm font-semibold text-emerald-200">у мене зелені очі 😉</p>
+            </div>
+          </div>
+          <button
+            id="quizCloseBtn"
+            type="button"
+            class="mt-4 w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition active:scale-95"
+          >Закрити</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div
+    id="toast"
+    class="pointer-events-none fixed bottom-6 left-1/2 z-50 hidden -translate-x-1/2 rounded-full border border-rose-200/25 bg-[#23192b]/95 px-4 py-2 text-xs font-medium text-rose-50 shadow-xl "
+    role="status"
+  ></div>
+
+  <script>
+    // =========================================================================
+    // 1. НАЛАШТУВАННЯ (тут можна змінювати контент і режим перегляду)
+    // =========================================================================
+    const SHOW_PREVIEW_TOGGLE = false; // Вимкнено для фінальної версії
+    const SHOW_SKIP_QUIZ_BTN = false; // Вимкнено для фінальної версії
+    const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mrpkyeqd';
+    const STORAGE_KEY = 'yana_advent_7d_v1';
+
+    // Замініть тексти нижче на свої реальні історії, жарти та компліменти
+    const DAYS = [
+      {
+        id: 1,
+        date: '2026-12-20',
+        dayLabel: '20 грудня',
+        weekday: 'Неділя',
+        tag: 'День 1 · Історія',
+        emoji: '🔥',
+        title: 'Як ми пожарили яблука',
+        paragraphs: [
+          'Я колись у дитинстві з братом і сусідкою гралися у неї в дворі, і щось нам у голову прийшло зробити костьор і пожарить яблука. Дуже розумне рішення, але тоді ідея була класна 😅',
+          'Я не помню, що ми туда накидали, але шота пішло не по плану, і він чогось бистро розійшовся і був дуже здоровий. То батьки сусідки і наші бігали тушили то, потім за це нам канешно влетіло, але то таке уже.'
+        ],
+        prompt: 'А в тебе є така історія з дитинства, над якою ти досі смієшся?'
+      },
+      {
+        id: 2,
+        date: '2026-12-21',
+        dayLabel: '21 грудня',
+        weekday: 'Понеділок',
+        tag: 'День 2 · Комплімент',
+        emoji: '🤍',
+        title: 'Просто нагадую тобі',
+        paragraphs: [
+          'Понеділок це важкий день, тому сьогодні просто нагадую: мені дуже подобається, яка ти жива й справжня в розмовах, мені подобається, коли ти приділяєш мені увагу. Я дуже люблю тебе слухати, коли ти щось розповідаєш. Дякую тобі, що не забуваєш про мене 🤍'
+        ],
+        video: {
+          label: 'Приємний момент:',
+          src: 'day2.mp4'
+        },
+        prompt: 'Який комплімент тобі найприємніше чути?'
+      },
+      {
+        id: 3,
+        date: '2026-12-22',
+        dayLabel: '22 грудня',
+        weekday: 'Вівторок',
+        tag: 'День 3 · Історія',
+        emoji: '😅',
+        title: 'Історія з сосисками в їдальні',
+        paragraphs: [
+          'На минулому тижні сидимо ми в класі, і класуха каже, що той, хто сьогодні піде у їдальню, получить бонус. Починається перерва, ми ідемо у столову кушать. З нами ж класуха постійно ходить, прям як дітей заводить, перераховує, щоб всі поїли. І роздає нам сосиски, но один однокласник почав перед 10 класом хвастатися нею.',
+          'Крч, ми поїли, іде друг до класу і розказує, що бачив, як поварихи з поліцейською говорили за сосиски. А потім недовге діло, як класуха отримувала, чуть премії не лішили, погрожували звільненням. Приходили батьки, деякі писали якусь заяву, і класуха питалася якось загладить і вирішити то, що вона натворила.',
+          'Потім на слідуючий день вона каже, що сьогодні дають у столовій, і що хліба може не бути, і каже, давайте я куплю його вам. А ми кажемо: вам сосісок мало було прошлий раз? А вона каже: цей раз ви принесете, а не я. Хах, ото вона умно вирішила 😅'
+        ],
+        prompt: 'А в тебе в школі були якісь такі треш-історії з вчителями?'
+      },
+      {
+        id: 4,
+        date: '2026-12-23',
+        dayLabel: '23 грудня',
+        weekday: 'Середа',
+        tag: 'День 4 · Історія',
+        emoji: '🎒',
+        title: 'Як ми всіх отправляли додому',
+        paragraphs: [
+          'Помню, ми прийшли на комбінат разом з другом Владіком, і нас було 3 людей. Нам учитель сказав, що якщо нікого не буде, 2 уроки посидимо і нас отправлять додому, і це сразу понравилося нам.',
+          'Деякі приходили, але пощастило, що вони приходили, коли учитель пішов кудась, і ми їх всіх отправляли додому. Крч, ми отправили додому чоловік 4. Але деякі заходили і не хотіли уходить, а одного учитель спіймав і загнав у клас. І нас було 5, потім один пішов і осталося 4. Ну воопщем, нас раніше не отпустили, і зря тільки других поотправляли додому 😅'
+        ],
+        prompt: 'А ти колись так само намагалася відкосити від уроків?'
+      },
+      {
+        id: 5,
+        date: '2026-12-24',
+        dayLabel: '24 грудня',
+        weekday: 'Четвер',
+        tag: 'День 5 · Тест',
+        emoji: '🔐',
+        title: 'Перевіримо, як ти нас памʼятаєш',
+        paragraphs: [
+          'Щоб дізнатися що тебе жде сьогодні потрібно буде пройти тест'
+        ],
+        quiz: {
+          totalCount: 5,
+          questions: [
+            {
+              question: 'Скільки днів ми знайомі?',
+              hint: '(відповідь у годинах)',
+              answer: '1368'
+            },
+            {
+              question: 'Скільки всього у нас повідомлень у тг?',
+              hint: '(не рахуючи повідомлення за 20 грудня)',
+              answer: '16068'
+            },
+            {
+              question: 'Коли ти вперше написала мені "люблю"?',
+              hint: 'Підказка: це було ??.11.2026',
+              answer: '23',
+              suffix: '.11.2026'
+            },
+            {
+              question: 'Скільки всього гс і кружочків у нашому чаті?',
+              hint: '(не рахуючи 20 грудня)',
+              answer: '1496'
+            },
+            {
+              question: 'Коли ти скинула мені свій перший ліпсинг?',
+              hint: '(У який час, приклад 00:00)',
+              answer: '1723',
+              separatorAfter: 1,
+              separatorChar: ':'
+            }
+          ]
+        }
+      },
+      {
+        id: 6,
+        date: '2026-12-25',
+        dayLabel: '25 грудня',
+        weekday: 'Пʼятниця',
+        tag: 'День 6 · Побажання',
+        emoji: '✨',
+        title: 'День побажань',
+        paragraphs: [
+          'Сьогодні день побажань. Напиши все, що хотіла б, щоб я робив для тебе, чого тобі бракує, що хотіла б знати краще або бачити в моїх діях. Усе, що ти сюди напишеш, прийде прямо мені.'
+        ],
+        isWishDay: true
+      },
+      {
+        id: 7,
+        date: '2026-12-26',
+        dayLabel: '26 грудня',
+        weekday: 'Субота',
+        tag: 'День 7 · Фінал',
+        emoji: '💖',
+        title: 'Кінець?...',
+        paragraphs: [
+          'Поздравляю, ти пройшла весь календар 🎉 Я хотів тобі подякувати за все: що ти робиш для мене, для нас. З тобою я відчуваю комфорт, довіру, підтримку, повагу, справжню любов, вредність (бо ти вредіна мала 😝😌). Я дуже тебе ціную і дорожу тобою, ти для мене дуже рідна, я передати не можу на скільки мені приємно бачити твої смс, гс, кружочки, відео, які ти кидаєш, я дуже радію коли ти мені приділяєш увагу, не забуваєш про мене.',
+          'Вибач, що іноді могу дратувати тебе, бісити, чи ображати, я це роблю не спеціально, но іноді тебе подратувати хочеться, але я це роблю не для того щоб тобі настрій якось зіпсувати, а просто щоб получити від тебе якоїсь уваги, я не знаю як це пояснити, ну думаю ти поняла.',
+          'Воопщем дякую тобі, кошенятко, я тебе безмежно сильно люблю, ти найкраща, дякую що ти у мене є 💖'
+        ],
+        isFinalLetter: true
+      }
+    ];
+
+    // =========================================================================
+    // 2. СТАН ТА ДОПОМІЖНІ ФУНКЦІЇ
+    // =========================================================================
+    try {
+      if (window.Telegram && window.Telegram.WebApp) {
+        window.Telegram.WebApp.ready();
+        window.Telegram.WebApp.expand();
+      }
+    } catch (_) {}
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            opened: Array.isArray(parsed.opened) ? parsed.opened : [],
+            liked: Array.isArray(parsed.liked) ? parsed.liked : [],
+            wishDraft: typeof parsed.wishDraft === 'string' ? parsed.wishDraft : '',
+            wishSent: !!parsed.wishSent
+          };
+        }
+      } catch (_) {}
+      return { opened: [], liked: [], wishDraft: '', wishSent: false };
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function getLocalDateKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    let state = loadState();
+    let previewAll = false;
+    let activeDayId = null;
+    let toastTimer = null;
+
+    const todayKey = getLocalDateKey();
+
+    // =========================================================================
+    // 3. ЕЛЕМЕНТИ DOM
+    // =========================================================================
+    const daysGrid = document.getElementById('daysGrid');
+    const progressText = document.getElementById('progressText');
+    const progressBar = document.getElementById('progressBar');
+    const previewToggleBtn = document.getElementById('previewToggleBtn');
+    const previewDot = document.getElementById('previewDot');
+    const previewLabel = document.getElementById('previewLabel');
+
+    const cardModal = document.getElementById('cardModal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const modalEmoji = document.getElementById('modalEmoji');
+    const modalDate = document.getElementById('modalDate');
+    const modalTag = document.getElementById('modalTag');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    const modalAudioWrap = document.getElementById('modalAudioWrap');
+    const modalAudioLabel = document.getElementById('modalAudioLabel');
+    const modalAudioEl = document.getElementById('modalAudioEl');
+    const modalVideoWrap = document.getElementById('modalVideoWrap');
+    const modalVideoLabel = document.getElementById('modalVideoLabel');
+    const modalVideoEl = document.getElementById('modalVideoEl');
+    const videoErrorNote = document.getElementById('videoErrorNote');
+    const audioPlayBtn = document.getElementById('audioPlayBtn');
+    const audioSeek = document.getElementById('audioSeek');
+    const audioCurrent = document.getElementById('audioCurrent');
+    const audioDuration = document.getElementById('audioDuration');
+    const audioErrorNote = document.getElementById('audioErrorNote');
+    const cardNormalView = document.getElementById('cardNormalView');
+    const startQuizBtn = document.getElementById('startQuizBtn');
+    const quizView = document.getElementById('quizView');
+    const quizProgress = document.getElementById('quizProgress');
+    const quizQuestionBox = document.getElementById('quizQuestionBox');
+    const quizDoneBox = document.getElementById('quizDoneBox');
+    const quizQuestion = document.getElementById('quizQuestion');
+    const quizHint = document.getElementById('quizHint');
+    const pinDisplay = document.getElementById('pinDisplay');
+    const quizFeedback = document.getElementById('quizFeedback');
+    const quizKeypad = document.getElementById('quizKeypad');
+    const quizClearBtn = document.getElementById('quizClearBtn');
+    const quizBackBtn = document.getElementById('quizBackBtn');
+    const quizHeader = quizView.querySelector('.mb-4.text-center');
+    const quizFinishBtn = document.getElementById('quizFinishBtn');
+    const quizEnvelopeBox = document.getElementById('quizEnvelopeBox');
+    const envelopeVisual = document.getElementById('envelopeVisual');
+    const openEnvelopeBtn = document.getElementById('openEnvelopeBtn');
+    const quizLetterBox = document.getElementById('quizLetterBox');
+    const revealFactBtn = document.getElementById('revealFactBtn');
+    const secretFactText = document.getElementById('secretFactText');
+    const quizSkipBtn = document.getElementById('quizSkipBtn');
+    const modalWishWrap = document.getElementById('modalWishWrap');
+    const wishTextarea = document.getElementById('wishTextarea');
+    const wishStatus = document.getElementById('wishStatus');
+    const wishCount = document.getElementById('wishCount');
+    const wishSendBtn = document.getElementById('wishSendBtn');
+    const wishCopyBtn = document.getElementById('wishCopyBtn');
+    const kissLayer = document.getElementById('kissLayer');
+    const modalFinalGateWrap = document.getElementById('modalFinalGateWrap');
+    const finalOpenBtn = document.getElementById('finalOpenBtn');
+    const modalFinalLoveWrap = document.getElementById('modalFinalLoveWrap');
+    const finalLoveBtn = document.getElementById('finalLoveBtn');
+    const quizCloseBtn = document.getElementById('quizCloseBtn');
+    const modalPromptWrap = document.getElementById('modalPromptWrap');
+    const modalPrompt = document.getElementById('modalPrompt');
+    const likeBtn = document.getElementById('likeBtn');
+    const likeIcon = document.getElementById('likeIcon');
+    const likeLabel = document.getElementById('likeLabel');
+    const hugBtn = document.getElementById('hugBtn');
+    const toast = document.getElementById('toast');
+
+    if (!SHOW_PREVIEW_TOGGLE) {
+      previewToggleBtn.parentElement.classList.add('hidden');
+    }
+    if (!SHOW_SKIP_QUIZ_BTN) {
+      quizSkipBtn.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 4. СНІЖОК НА ФОНІ
+    // =========================================================================
+    function createSnow() {
+      const layer = document.getElementById('snowLayer');
+      for (let i = 0; i < 14; i++) {
+        const flake = document.createElement('span');
+        flake.className = 'flake';
+        const size = (Math.random() * 3 + 2).toFixed(1);
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.animationDuration = `${(Math.random() * 8 + 7).toFixed(1)}s`;
+        flake.style.animationDelay = `${(Math.random() * -12).toFixed(1)}s`;
+        layer.appendChild(flake);
+      }
+    }
+
+    // =========================================================================
+    // 5. ПОВІДОМЛЕННЯ ТА КОНФЕТІ
+    // =========================================================================
+    function showToast(message) {
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('toast-anim');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2400);
+    }
+
+    function burstConfetti(soft = true) {
+      if (typeof confetti !== 'function') return;
+      try {
+        confetti({
+          particleCount: soft ? 28 : 55,
+          spread: soft ? 58 : 82,
+          origin: { y: 0.68 },
+          disableForReducedMotion: true,
+          colors: ['#f6b8b8', '#ffdca8', '#ffffff', '#f4a2b8']
+        });
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 6. РЕНДЕР СІТКИ ТА ПРОГРЕСУ
+    // =========================================================================
+    function isDayUnlocked(day) {
+      return previewAll || todayKey >= day.date;
+    }
+
+    function render() {
+      const openedCount = DAYS.filter(d => state.opened.includes(d.id)).length;
+      progressText.textContent = `${openedCount} / ${DAYS.length}`;
+      progressBar.style.width = `${Math.round((openedCount / DAYS.length) * 100)}%`;
+
+      previewDot.className = previewAll
+        ? 'h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.8)]'
+        : 'h-2 w-2 rounded-full bg-white/35';
+      previewLabel.textContent = previewAll
+        ? 'Режим перегляду для тебе: увімкнено'
+        : 'Режим перегляду для тебе: вимкнено';
+
+      daysGrid.innerHTML = '';
+
+      DAYS.forEach((day, index) => {
+        const unlocked = isDayUnlocked(day);
+        const opened = state.opened.includes(day.id);
+        const liked = state.liked.includes(day.id);
+        const isToday = todayKey === day.date;
+        const spanFull = index === DAYS.length - 1;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.dayId = String(day.id);
+
+        const classes = [
+          'day-card glass-card relative flex flex-col justify-between rounded-2xl p-4 text-left',
+          spanFull ? 'col-span-2 min-h-[118px]' : 'min-h-[138px]',
+          unlocked ? 'cursor-pointer' : 'is-locked',
+          isToday && !opened ? 'is-today' : '',
+          opened ? 'is-opened' : ''
+        ].join(' ');
+        btn.className = classes;
+
+        const statusBadge = !unlocked
+          ? `<span class="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-rose-100/70">🔒 ${day.dayLabel}</span>`
+          : opened
+            ? `<span class="inline-flex items-center gap-1 rounded-full bg-rose-300/20 px-2 py-0.5 text-[10px] font-medium text-rose-100">${liked ? '❤️' : '✓'} Відкрито</span>`
+            : `<span class="inline-flex items-center gap-1 rounded-full bg-amber-200/25 px-2 py-0.5 text-[10px] font-semibold text-amber-100">✨ Відкрий</span>`;
+
+        btn.innerHTML = `
+          <div class="flex w-full items-start justify-between gap-2">
+            <span class="text-2xl leading-none">${unlocked ? day.emoji : '🎁'}</span>
+            ${statusBadge}
+          </div>
+          <div class="mt-4">
+            <div class="text-xs font-medium text-amber-200/80">${day.weekday}</div>
+            <div class="mt-0.5 text-lg font-bold tracking-tight text-white">${day.isFinalLetter && unlocked ? day.title : `День ${day.id}`}</div>
+            <div class="mt-0.5 text-xs text-rose-100/65">${unlocked ? day.dayLabel : 'Ще трішки почекати'}</div>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => handleDayClick(day));
+        daysGrid.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 7. ВІДКРИТТЯ КАРТКИ ТА ВЗАЄМОДІЇ
+    // =========================================================================
+    function handleDayClick(day) {
+      if (!isDayUnlocked(day)) {
+        showToast(`Ця картка відкриється ${day.dayLabel} ✨`);
+        return;
+      }
+
+      activeDayId = day.id;
+      const firstOpen = !state.opened.includes(day.id);
+      if (firstOpen) {
+        state.opened.push(day.id);
+        saveState();
+        render();
+        burstConfetti(true);
+      }
+
+      openModal(day);
+    }
+
+    function openModal(day) {
+      modalEmoji.textContent = day.emoji;
+      modalDate.textContent = `${day.dayLabel} · ${day.weekday}`;
+      modalTag.textContent = day.tag;
+      modalTitle.textContent = day.title;
+
+      modalBody.innerHTML = '';
+      day.paragraphs.forEach(text => {
+        const p = document.createElement('p');
+        p.textContent = text;
+        modalBody.appendChild(p);
+      });
+
+      if (day.prompt) {
+        modalPromptWrap.classList.remove('hidden');
+        modalPrompt.textContent = day.prompt;
+      } else {
+        modalPromptWrap.classList.add('hidden');
+      }
+
+      cardNormalView.classList.remove('hidden');
+      quizView.classList.add('hidden');
+      activeQuiz = day.quiz || null;
+      startQuizBtn.classList.toggle('hidden', !activeQuiz);
+      startQuizBtn.classList.toggle('flex', !!activeQuiz);
+      likeBtn.parentElement.classList.toggle('hidden', !!activeQuiz || !!day.isFinalLetter);
+      modalWishWrap.classList.toggle('hidden', !day.isWishDay);
+      if (day.isWishDay) {
+        wishTextarea.value = state.wishDraft || '';
+        wishCount.textContent = `${wishTextarea.value.length} / 2000`;
+        wishStatus.textContent = state.wishSent ? 'Вже відправлено 🤍' : '';
+        wishStatus.className = state.wishSent ? 'text-emerald-300 font-medium' : '';
+        wishSendBtn.textContent = state.wishSent ? 'Відправити ще раз' : 'Відправити';
+        wishSendBtn.disabled = false;
+      }
+
+      if (day.video && day.video.src) {
+        modalVideoWrap.classList.remove('hidden');
+        modalVideoLabel.textContent = day.video.label || 'Приємний момент:';
+        videoErrorNote.classList.add('hidden');
+        videoErrorNote.textContent = '';
+        modalVideoEl.src = day.video.src;
+      } else {
+        resetModalVideo();
+        modalVideoWrap.classList.add('hidden');
+      }
+
+      if (day.audio && day.audio.src) {
+        modalAudioWrap.classList.remove('hidden');
+        modalAudioLabel.textContent = day.audio.label || 'Приємний момент:';
+        audioErrorNote.classList.add('hidden');
+        audioErrorNote.textContent = '';
+        audioPlayBtn.textContent = '▶';
+        audioSeek.value = 0;
+        audioCurrent.textContent = '0:00';
+        audioDuration.textContent = '0:00';
+        modalAudioEl.src = day.audio.src;
+      } else {
+        resetModalVideo();
+      resetModalAudio();
+        modalAudioWrap.classList.add('hidden');
+      }
+
+      if (day.isFinalLetter) {
+        modalBody.classList.add('hidden');
+        modalFinalGateWrap.classList.remove('hidden');
+        modalFinalLoveWrap.classList.add('hidden');
+      } else {
+        modalBody.classList.remove('hidden');
+        modalFinalGateWrap.classList.add('hidden');
+        modalFinalLoveWrap.classList.add('hidden');
+      }
+
+      hugBtn.classList.toggle('hidden', !day.isFinal);
+      updateLikeButton(day.id);
+
+      cardModal.classList.remove('hidden');
+      cardModal.classList.add('flex');
+    }
+
+    function updateLikeButton(dayId) {
+      const liked = state.liked.includes(dayId);
+      likeIcon.textContent = liked ? '❤️' : '🤍';
+      likeLabel.textContent = liked ? 'В сердечку' : 'Сподобалось';
+      likeBtn.className = liked
+        ? 'flex flex-1 items-center justify-center gap-2 rounded-2xl border border-rose-300/40 bg-rose-400/20 px-4 py-3 text-sm font-semibold text-rose-50 transition active:scale-[0.98]'
+        : 'flex flex-1 items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-sm font-semibold text-white transition active:scale-[0.98]';
+    }
+
+    function formatAudioTime(sec) {
+      if (!isFinite(sec) || sec < 0) return '0:00';
+      const m = Math.floor(sec / 60);
+      const r = Math.floor(sec % 60);
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function resetModalVideo() {
+      try {
+        modalVideoEl.pause();
+        modalVideoEl.removeAttribute('src');
+        modalVideoEl.load();
+      } catch (_) {}
+      videoErrorNote.classList.add('hidden');
+      videoErrorNote.textContent = '';
+    }
+
+    modalVideoEl.addEventListener('error', () => {
+      if (!modalVideoEl.getAttribute('src')) return;
+      videoErrorNote.textContent = 'Щоб подивитися відео, поклади файл day2.mp4 поруч із HTML на GitHub.';
+      videoErrorNote.classList.remove('hidden');
+    });
+
+    function resetModalAudio() {
+      try {
+        modalAudioEl.pause();
+        modalAudioEl.removeAttribute('src');
+        modalAudioEl.load();
+      } catch (_) {}
+      audioPlayBtn.textContent = '▶';
+      audioSeek.value = 0;
+      audioCurrent.textContent = '0:00';
+      audioDuration.textContent = '0:00';
+    }
+
+    audioPlayBtn.addEventListener('click', async () => {
+      if (!modalAudioEl.src) return;
+      if (modalAudioEl.paused) {
+        try {
+          await modalAudioEl.play();
+          audioPlayBtn.textContent = '❚❚';
+          audioErrorNote.classList.add('hidden');
+        } catch (_) {
+          audioPlayBtn.textContent = '▶';
+          audioErrorNote.textContent = 'Не знайдено файл голосового. Поклади day2.mp3 поруч із HTML на GitHub.';
+          audioErrorNote.classList.remove('hidden');
+        }
+      } else {
+        modalAudioEl.pause();
+        audioPlayBtn.textContent = '▶';
+      }
+    });
+
+    modalAudioEl.addEventListener('loadedmetadata', () => {
+      audioDuration.textContent = formatAudioTime(modalAudioEl.duration);
+    });
+
+    modalAudioEl.addEventListener('timeupdate', () => {
+      const dur = modalAudioEl.duration;
+      if (isFinite(dur) && dur > 0) {
+        audioSeek.value = Math.round((modalAudioEl.currentTime / dur) * 100);
+        audioCurrent.textContent = formatAudioTime(modalAudioEl.currentTime);
+      }
+    });
+
+    modalAudioEl.addEventListener('ended', () => {
+      audioPlayBtn.textContent = '▶';
+      audioSeek.value = 0;
+      audioCurrent.textContent = '0:00';
+    });
+
+    modalAudioEl.addEventListener('error', () => {
+      audioPlayBtn.textContent = '▶';
+      audioErrorNote.textContent = 'Щоб послухати голосове, поклади файл day2.mp3 поруч із HTML на GitHub.';
+      audioErrorNote.classList.remove('hidden');
+    });
+
+    audioSeek.addEventListener('input', () => {
+      const dur = modalAudioEl.duration;
+      if (isFinite(dur) && dur > 0) {
+        modalAudioEl.currentTime = (Number(audioSeek.value) / 100) * dur;
+      }
+    });
+
+    let activeQuiz = null;
+    let quizIndex = 0;
+    let quizInput = '';
+    let quizLocked = false;
+    let quizTimer = null;
+
+    let pinSlotNodes = [];
+
+    function buildPinSlots() {
+      if (!activeQuiz) return;
+      const q = activeQuiz.questions[quizIndex];
+      const len = q.answer.length;
+      pinDisplay.innerHTML = '';
+      pinSlotNodes = [];
+      for (let i = 0; i < len; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'pin-slot flex h-12 w-11 items-center justify-center rounded-xl border border-white/20 bg-white/5 text-xl font-bold text-white';
+        pinDisplay.appendChild(slot);
+        pinSlotNodes.push(slot);
+
+        if (typeof q.separatorAfter === 'number' && i === q.separatorAfter) {
+          const sep = document.createElement('span');
+          sep.className = 'px-0.5 text-2xl font-bold text-amber-200/90';
+          sep.textContent = q.separatorChar || ':';
+          pinDisplay.appendChild(sep);
+        }
+      }
+
+      if (q.suffix) {
+        const suf = document.createElement('span');
+        suf.className = 'ml-1 text-lg font-bold tracking-wide text-amber-100/90';
+        suf.textContent = q.suffix;
+        pinDisplay.appendChild(suf);
+      }
+    }
+
+    function renderPinSlots() {
+      for (let i = 0; i < pinSlotNodes.length; i++) {
+        const filled = i < quizInput.length;
+        const slot = pinSlotNodes[i];
+        slot.textContent = filled ? quizInput[i] : '';
+        slot.classList.toggle('is-filled', filled);
+      }
+    }
+
+    function renderQuizStep() {
+      if (!activeQuiz) return;
+      clearTimeout(quizTimer);
+      quizLocked = false;
+      quizInput = '';
+      pinDisplay.classList.remove('pin-error', 'pin-success');
+      quizFeedback.textContent = '';
+
+      if (quizIndex >= activeQuiz.questions.length) {
+        quizHeader.classList.add('hidden');
+        quizQuestionBox.classList.add('hidden');
+        quizEnvelopeBox.classList.add('hidden');
+        quizLetterBox.classList.add('hidden');
+        quizDoneBox.classList.remove('hidden');
+        burstConfetti(false);
+        return;
+      }
+
+      const q = activeQuiz.questions[quizIndex];
+      quizHeader.classList.remove('hidden');
+      quizQuestionBox.classList.remove('hidden');
+      quizDoneBox.classList.add('hidden');
+      quizEnvelopeBox.classList.add('hidden');
+      quizLetterBox.classList.add('hidden');
+      quizProgress.textContent = `${quizIndex + 1}/${activeQuiz.totalCount} питання`;
+      quizQuestion.textContent = q.question;
+      quizHint.textContent = q.hint || '';
+      buildPinSlots();
+      renderPinSlots();
+    }
+
+    function handleQuizDigit(digit) {
+      if (!activeQuiz || quizLocked || quizIndex >= activeQuiz.questions.length) return;
+      const q = activeQuiz.questions[quizIndex];
+      if (quizInput.length >= q.answer.length) return;
+
+      quizInput += digit;
+      renderPinSlots();
+
+      if (quizInput.length === q.answer.length) {
+        quizLocked = true;
+        if (quizInput === q.answer) {
+          pinDisplay.classList.remove('pin-error');
+          void pinDisplay.offsetWidth;
+          pinDisplay.classList.add('pin-success');
+          quizFeedback.textContent = 'Правильно!';
+          quizFeedback.className = 'mt-2.5 min-h-[18px] text-center text-xs font-semibold text-emerald-300';
+          burstConfetti(true);
+          quizTimer = setTimeout(() => {
+            quizIndex += 1;
+            renderQuizStep();
+          }, 850);
+        } else {
+          pinDisplay.classList.remove('pin-success');
+          void pinDisplay.offsetWidth;
+          pinDisplay.classList.add('pin-error');
+          quizFeedback.textContent = 'Неправильно, спробуй ще раз';
+          quizFeedback.className = 'mt-2.5 min-h-[18px] text-center text-xs font-semibold text-rose-300';
+          quizTimer = setTimeout(() => {
+            pinDisplay.classList.remove('pin-error');
+            quizInput = '';
+            quizLocked = false;
+            quizFeedback.textContent = '';
+            renderPinSlots();
+          }, 700);
+        }
+      }
+    }
+
+    startQuizBtn.addEventListener('click', () => {
+      if (!activeQuiz) return;
+      cardNormalView.classList.add('hidden');
+      quizView.classList.remove('hidden');
+      quizIndex = 0;
+      renderQuizStep();
+    });
+
+    quizKeypad.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-digit]');
+      if (!btn) return;
+      handleQuizDigit(btn.dataset.digit);
+    });
+
+    quizBackBtn.addEventListener('click', () => {
+      if (quizLocked || quizInput.length === 0) return;
+      quizInput = quizInput.slice(0, -1);
+      renderPinSlots();
+    });
+
+    quizClearBtn.addEventListener('click', () => {
+      if (quizLocked) return;
+      quizInput = '';
+      renderPinSlots();
+    });
+
+    quizSkipBtn.addEventListener('click', () => {
+      if (!activeQuiz) return;
+      quizIndex = activeQuiz.questions.length;
+      renderQuizStep();
+    });
+
+    quizFinishBtn.addEventListener('click', () => {
+      quizDoneBox.classList.add('hidden');
+      quizEnvelopeBox.classList.remove('hidden');
+      envelopeVisual.classList.remove('env-open');
+      envelopeVisual.classList.add('env-shaking');
+      openEnvelopeBtn.disabled = false;
+    });
+
+    openEnvelopeBtn.addEventListener('click', () => {
+      openEnvelopeBtn.disabled = true;
+      envelopeVisual.classList.remove('env-shaking');
+      envelopeVisual.classList.add('env-open');
+      quizTimer = setTimeout(() => {
+        quizEnvelopeBox.classList.add('hidden');
+        quizLetterBox.classList.remove('hidden');
+        revealFactBtn.classList.remove('hidden');
+        secretFactText.classList.add('hidden');
+        secretFactText.classList.remove('fact-reveal');
+        burstConfetti(true);
+      }, 950);
+    });
+
+    revealFactBtn.addEventListener('click', () => {
+      revealFactBtn.classList.add('hidden');
+      secretFactText.classList.remove('hidden');
+      secretFactText.classList.add('fact-reveal');
+      burstConfetti(true);
+    });
+
+    quizCloseBtn.addEventListener('click', () => {
+      closeModal();
+    });
+
+    function spawnKisses() {
+      const emojis = ['💋', '😘', '💋', '💖'];
+      const frag = document.createDocumentFragment();
+      const nodes = [];
+      for (let i = 0; i < 15; i++) {
+        const el = document.createElement('span');
+        el.className = 'kiss-particle';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = `${(Math.random() * 86 + 5).toFixed(1)}%`;
+        el.style.fontSize = `${Math.floor(Math.random() * 16 + 24)}px`;
+        el.style.animationDuration = `${(Math.random() * 1.1 + 1.9).toFixed(2)}s`;
+        el.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+        frag.appendChild(el);
+        nodes.push(el);
+      }
+      kissLayer.appendChild(frag);
+      setTimeout(() => {
+        nodes.forEach(n => n.remove());
+      }, 3600);
+    }
+
+    finalOpenBtn.addEventListener('click', () => {
+      modalFinalGateWrap.classList.add('hidden');
+      modalBody.classList.remove('hidden');
+      modalBody.classList.add('fact-reveal');
+      modalFinalLoveWrap.classList.remove('hidden');
+      modalFinalLoveWrap.classList.add('fact-reveal');
+      burstConfetti(false);
+    });
+
+    finalLoveBtn.addEventListener('click', () => {
+      spawnKisses();
+      burstConfetti(true);
+      showToast('Я тебе теж безмежно люблю 💖');
+    });
+
+    function closeModal() {
+      clearTimeout(quizTimer);
+      resetModalAudio();
+      cardNormalView.classList.remove('hidden');
+      quizView.classList.add('hidden');
+      cardModal.classList.add('hidden');
+      cardModal.classList.remove('flex');
+      activeDayId = null;
+      activeQuiz = null;
+    }
+
+    closeModalBtn.addEventListener('click', closeModal);
+    cardModal.addEventListener('click', (e) => {
+      if (e.target === cardModal) closeModal();
+    });
+
+    likeBtn.addEventListener('click', () => {
+      if (activeDayId === null) return;
+      const idx = state.liked.indexOf(activeDayId);
+      if (idx === -1) {
+        state.liked.push(activeDayId);
+        showToast('Збережено в сердечко ❤️');
+        burstConfetti(true);
+      } else {
+        state.liked.splice(idx, 1);
+      }
+      saveState();
+      updateLikeButton(activeDayId);
+      render();
+    });
+
+    hugBtn.addEventListener('click', () => {
+      burstConfetti(false);
+      showToast('Обійми відправлено через 600 км 🤗');
+    });
+
+    wishTextarea.addEventListener('input', () => {
+      state.wishDraft = wishTextarea.value;
+      wishCount.textContent = `${wishTextarea.value.length} / 2000`;
+      saveState();
+    });
+
+    wishCopyBtn.addEventListener('click', () => {
+      const text = wishTextarea.value.trim();
+      if (!text) {
+        showToast('Спочатку напиши хоч пару слів');
+        return;
+      }
+      const finishCopy = () => showToast('Скопійовано! Можеш вставити в чат');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(finishCopy).catch(() => {
+          wishTextarea.select();
+          try { document.execCommand('copy'); } catch (_) {}
+          finishCopy();
+        });
+      } else {
+        wishTextarea.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        finishCopy();
+      }
+    });
+
+    wishSendBtn.addEventListener('click', async () => {
+      const text = wishTextarea.value.trim();
+      if (!text) {
+        wishStatus.textContent = 'Напиши спочатку хоч трошки тексту';
+        wishStatus.className = 'text-amber-200';
+        return;
+      }
+      if (!FORMSPREE_ENDPOINT) {
+        wishStatus.textContent = 'Поки що не вставлено посилання Formspree (встав у FORMSPREE_ENDPOINT)';
+        wishStatus.className = 'text-amber-200';
+        showToast('Додай посилання Formspree в коді');
+        return;
+      }
+      wishSendBtn.disabled = true;
+      wishSendBtn.textContent = 'Відправляю...';
+      wishStatus.textContent = '';
+      try {
+        const res = await fetch(FORMSPREE_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            day: 'День 6 — День побажань',
+            message: text,
+            sentAt: new Date().toISOString()
+          })
+        });
+        if (!res.ok) throw new Error('bad status');
+        state.wishSent = true;
+        saveState();
+        wishStatus.textContent = 'Відправлено! Дякую, що поділилась 🤍';
+        wishStatus.className = 'text-emerald-300 font-medium';
+        wishSendBtn.textContent = 'Відправити ще раз';
+        burstConfetti(true);
+        showToast('Побажання відправлено 🤍');
+      } catch (_) {
+        wishStatus.textContent = 'Не вийшло відправити. Перевір інтернет або натисни «Скопіювати».';
+        wishStatus.className = 'text-rose-300';
+        wishSendBtn.textContent = 'Відправити';
+      } finally {
+        wishSendBtn.disabled = false;
+      }
+    });
+
+    previewToggleBtn.addEventListener('click', () => {
+      previewAll = !previewAll;
+      render();
+      showToast(previewAll ? 'Усі 7 карток відкрито для перегляду' : 'Увімкнено блокування за датами');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !cardModal.classList.contains('hidden')) {
+        closeModal();
+      }
+    });
+
+    createSnow();
+    render();
+  </script>
+</body>
+</html>
