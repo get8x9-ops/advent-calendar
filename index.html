@@ -631,7 +631,7 @@
     const SHOW_PREVIEW_TOGGLE = false; // Вимкнено для фінальної версії
     const SHOW_SKIP_QUIZ_BTN = false; // Вимкнено для фінальної версії
     const FORMSPREE_ENDPOINT = 'https://formspree.io/f/mrpkyeqd';
-    const STORAGE_KEY = 'yana_advent_7d_v1';
+    const STORAGE_KEY = 'yana_advent_7d_v2';
 
     // Замініть тексти нижче на свої реальні історії, жарти та компліменти
     const DAYS = [
@@ -947,7 +947,7 @@
     }
 
     function render() {
-      const openedCount = DAYS.filter(d => state.opened.includes(d.id)).length;
+      const openedCount = DAYS.filter(d => isDayUnlocked(d) && state.opened.includes(d.id)).length;
       progressText.textContent = `${openedCount} / ${DAYS.length}`;
       progressBar.style.width = `${Math.round((openedCount / DAYS.length) * 100)}%`;
 
