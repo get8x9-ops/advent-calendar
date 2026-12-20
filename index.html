@@ -382,7 +382,7 @@
     aria-modal="true"
     aria-labelledby="modalTitle"
   >
-    <div class="modal-panel relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-3xl border border-rose-200/25 bg-[#1d1523]/95 p-6 shadow-2xl">
+    <div class="modal-panel relative max-h-[85vh] w-full max-w-md overflow-y-auto rounded-3xl border border-rose-200/25 bg-[#1d1523] p-6 shadow-2xl">
       <button
         id="closeModalBtn"
         type="button"
@@ -419,10 +419,20 @@
           id="modalVideoEl"
           controls
           playsinline
-          preload="metadata"
-          class="w-full max-h-[340px] rounded-xl bg-black/40 object-contain"
+          webkit-playsinline
+          preload="auto"
+          class="w-full max-h-[340px] rounded-xl bg-black/60 object-contain"
         ></video>
-        <p id="videoErrorNote" class="mt-2 hidden text-[11px] text-amber-200/80"></p>
+        <div class="mt-2.5 flex items-center justify-between gap-2">
+          <p id="videoErrorNote" class="hidden text-[11px] text-amber-200/80"></p>
+          <a
+            id="videoFallbackLink"
+            href="https://get8x9-ops.github.io/advent-calendar/day2.mp4?v=2"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="ml-auto inline-flex shrink-0 items-center rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-medium text-rose-100/90 transition hover:bg-white/15"
+          >Відкрити відео окремо</a>
+        </div>
       </div>
 
       <div id="modalAudioWrap" class="mt-4 hidden rounded-2xl border border-rose-200/20 bg-white/5 p-3.5">
@@ -662,7 +672,7 @@
         ],
         video: {
           label: 'Приємний момент:',
-          src: 'day2.mp4'
+          src: 'https://get8x9-ops.github.io/advent-calendar/day2.mp4?v=2'
         },
         prompt: 'Який комплімент тобі найприємніше чути?'
       },
@@ -840,6 +850,7 @@
     const modalVideoWrap = document.getElementById('modalVideoWrap');
     const modalVideoLabel = document.getElementById('modalVideoLabel');
     const modalVideoEl = document.getElementById('modalVideoEl');
+    const videoFallbackLink = document.getElementById('videoFallbackLink');
     const videoErrorNote = document.getElementById('videoErrorNote');
     const audioPlayBtn = document.getElementById('audioPlayBtn');
     const audioSeek = document.getElementById('audioSeek');
@@ -1066,6 +1077,8 @@
         videoErrorNote.classList.add('hidden');
         videoErrorNote.textContent = '';
         modalVideoEl.src = day.video.src;
+        videoFallbackLink.href = day.video.src;
+        modalVideoEl.load();
       } else {
         resetModalVideo();
         modalVideoWrap.classList.add('hidden');
